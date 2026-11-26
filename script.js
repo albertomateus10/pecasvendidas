@@ -227,12 +227,12 @@ class MultiPill {
         });
     }
     setOptions(opts, { keepOrder = false } = {}) {
-        const unique = [...new Set(opts.filter(Boolean))];
-        this.options = keepOrder ? unique : unique.sort((a, b) => String(a).localeCompare(String(b), 'pt-BR'));
+        const unique = [...new Set(opts.filter(x => x !== null && x !== undefined && x !== '').map(x => String(x).trim()).filter(Boolean))];
+        this.options = keepOrder ? unique : unique.sort((a, b) => String(a).localeCompare(String(b), 'pt-BR', { numeric: true }));
         this.render();
     }
     render() {
-        const sel = new Set(this.getter());
+        const sel = new Set((this.getter() || []).map(x => String(x).trim()));
         this.menu.innerHTML = '';
         const s = document.createElement('input');
         s.placeholder = 'Pesquisar...'; s.className = 'menu-search'; this.menu.append(s); this.searchInput = s;
@@ -243,9 +243,10 @@ class MultiPill {
         const list = document.createElement('div'); list.className = 'list'; this.menu.append(list);
 
         for (const o of this.options) {
-            const row = document.createElement('label'); row.className = 'opt'; row.dataset.text = String(o).toLowerCase();
-            const chk = document.createElement('input'); chk.type = 'checkbox'; chk.value = o; chk.checked = sel.has(o);
-            row.append(chk, document.createElement('span')); row.lastChild.textContent = o;
+            const strVal = String(o);
+            const row = document.createElement('label'); row.className = 'opt'; row.dataset.text = strVal.toLowerCase();
+            const chk = document.createElement('input'); chk.type = 'checkbox'; chk.value = strVal; chk.checked = sel.has(strVal);
+            row.append(chk, document.createElement('span')); row.lastChild.textContent = strVal;
             list.append(row);
         }
 
@@ -257,6 +258,7 @@ class MultiPill {
         };
 
         limpar.onclick = () => withStableScroll(() => {
+            list.querySelectorAll('input:checked').forEach(i => { i.checked = false; });
             this.setter([]);
             this.sync();
             applyFilters();
@@ -269,13 +271,15 @@ class MultiPill {
             applyFilters();
         });
 
-        list.addEventListener('click', (ev) => {
+        list.addEventListener('change', (ev) => {
             const input = ev.target.closest('input[type="checkbox"]');
             if (!input) return;
-            const temp = new Set(this.getter());
-            if (input.checked) temp.add(input.value); else temp.delete(input.value);
-            const arr = [...temp];
-            this.valueEl.textContent = !arr.length ? 'Todos' : (arr.length <= 2 ? arr.join(', ') : `${arr[0]}, ${arr[1]} (+${arr.length - 2})`);
+            const vals = [...list.querySelectorAll('input:checked')].map(i => i.value);
+            withStableScroll(() => {
+                this.setter(vals);
+                this.sync();
+                applyFilters();
+            });
         });
 
         this.sync();
@@ -398,10 +402,7 @@ function parseRows(headers, data) {
         })(),
         venda: findCol(headers, ['Venda', 'Data Venda', 'Data', 'DATA']),
         nota: findCol(headers, ['Nota', 'NF', 'NOTA']),
-        grupoInterno: (() => {
-            const c = findCol(headers, ['Grupo Interno', 'GRUPO INTERNO']);
-            return c >= 0 ? c : 16; /* coluna Q (índice 16) */
-        })(),
+        grupoInterno: 18, /* coluna S (índice 18) */
         qtdPecas: 7,     /* coluna H (índice 7) */
         giro: 2,         /* coluna C (índice 2) */
     };
@@ -411,16 +412,21 @@ function parseRows(headers, data) {
         const vendaCell = get(idx.venda);
         const mesCap = monthNameFromCell(vendaCell);
 
+        const rawVend = get(idx.vendedor);
+        const rawNota = get(idx.nota);
+        const rawCod = get(idx.codItem);
+        const rawDesc = get(idx.descricao);
+
         return {
-            Vendedor: get(idx.vendedor) ?? 'Não informado',
+            Vendedor: (rawVend !== undefined && rawVend !== null && String(rawVend).trim() !== '') ? String(rawVend).trim() : 'Não informado',
             Loja: mapLoja(r[0]),
             DataVenda: vendaCell ? (typeof vendaCell === 'number' ? parseDateExcel(vendaCell).toLocaleDateString('pt-BR') : String(vendaCell)) : '—',
-            Nota: get(idx.nota) ?? '—',
+            Nota: (rawNota !== undefined && rawNota !== null && String(rawNota).trim() !== '') ? String(rawNota).trim() : '—',
             Giro: (() => { const g = toNumberBR(get(idx.giro)); return g >= 46000 ? 1001 : g; })(),
-            CodItem: get(idx.codItem) ?? '—',
+            CodItem: (rawCod !== undefined && rawCod !== null && String(rawCod).trim() !== '') ? String(rawCod).trim() : '—',
             QtdPecas: toNumberBR(get(idx.qtdPecas)),
             GrupoInterno: String(get(idx.grupoInterno) ?? '—').trim() || '—',
-            Descricao: get(idx.descricao) ?? '—',
+            Descricao: (rawDesc !== undefined && rawDesc !== null && String(rawDesc).trim() !== '') ? String(rawDesc).trim() : '—',
             Quantidade: toNumberBR(get(idx.quantidade)),
             PrecoReposicao: toNumberBR(get(idx.precoReposicao)),
             PrecoFinal: toNumberBR(get(idx.precoFinal)),
@@ -478,13 +484,13 @@ document.getElementById('clearAll').addEventListener('click', () => {
 function applyFilters() {
     filtered = allData.filter(r => {
         const itemKey = getItemKey(r);
-        const lojaOk = state.Loja.length === 0 || state.Loja.includes(r.Loja);
-        const vendOk = state.Vendedor.length === 0 || state.Vendedor.includes(r.Vendedor);
-        const modOk = state.Modelo.length === 0 || state.Modelo.includes(itemKey) || state.Modelo.includes(r.Descricao) || state.Modelo.includes(String(r.CodItem));
-        const mesOk = state.Mes.length === 0 || state.Mes.includes(r.MesNome);
-        const notaOk = state.Nota.length === 0 || state.Nota.includes(r.Nota);
-        const codOk = state.CodItem.length === 0 || state.CodItem.includes(r.CodItem);
-        const grupoOk = state.GrupoInterno.length === 0 || state.GrupoInterno.includes(r.GrupoInterno);
+        const lojaOk = state.Loja.length === 0 || state.Loja.includes(String(r.Loja));
+        const vendOk = state.Vendedor.length === 0 || state.Vendedor.includes(String(r.Vendedor));
+        const modOk = state.Modelo.length === 0 || state.Modelo.includes(itemKey) || state.Modelo.includes(String(r.Descricao)) || state.Modelo.includes(String(r.CodItem));
+        const mesOk = state.Mes.length === 0 || state.Mes.includes(String(r.MesNome));
+        const notaOk = state.Nota.length === 0 || state.Nota.includes(String(r.Nota));
+        const codOk = state.CodItem.length === 0 || state.CodItem.includes(String(r.CodItem));
+        const grupoOk = state.GrupoInterno.length === 0 || state.GrupoInterno.includes(String(r.GrupoInterno));
         const diasOk = state.Dias.length === 0 || state.Dias.some(faixa => {
             const g = +r.Giro || 0;
             if (faixa.includes('0 a 90'))       return g >= 0 && g <= 90;
@@ -641,8 +647,8 @@ function calcKPIs(rows) {
     const faturamentoTotal = rows.reduce((s, r) => s + (+r.PrecoFinal || 0), 0);
     const custoTotal = rows.reduce((s, r) => s + (+r.PrecoReposicao || 0), 0);
     const qtdTotal = rows.reduce((s, r) => s + (+r.QtdPecas || +r.Quantidade || 0), 0);
-    const ticketMedio = n ? faturamentoTotal / n : 0;
-    const custoMedio = n ? custoTotal / n : 0;
+    const ticketMedio = qtdTotal ? faturamentoTotal / qtdTotal : 0;
+    const custoMedio = qtdTotal ? custoTotal / qtdTotal : 0;
     const itensPorVenda = n ? qtdTotal / n : 0;
 
     const itemMap = {};
@@ -844,6 +850,47 @@ function datalabelsCenter() {
         }
     };
 }
+
+/* Rótulos selecionáveis no eixo Y (para permitir selecionar e copiar os códigos) */
+const selectableYAxisLabelsPlugin = {
+    id: 'selectableYAxisLabels',
+    afterRender(chart) {
+        const yScale = chart.scales?.y;
+        const parent = chart.canvas?.parentElement;
+        if (!yScale || !parent) return;
+
+        let overlay = parent.querySelector('.chart-yaxis-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.className = 'chart-yaxis-overlay';
+            parent.appendChild(overlay);
+        }
+
+        const labels = chart.data?.labels || [];
+        const sig = JSON.stringify({
+            labels,
+            left: Math.round(yScale.left),
+            width: Math.round(yScale.width),
+            top: Math.round(yScale.top),
+            bottom: Math.round(yScale.bottom)
+        });
+
+        if (overlay.dataset.sig === sig) return;
+        overlay.dataset.sig = sig;
+        overlay.innerHTML = '';
+
+        labels.forEach((label, i) => {
+            const y = yScale.getPixelForValue(i);
+            const item = document.createElement('div');
+            item.className = 'chart-yaxis-label';
+            item.style.top = `${y}px`;
+            item.style.left = `${yScale.left}px`;
+            item.style.width = `${Math.max(0, yScale.width - 8)}px`;
+            item.textContent = label;
+            overlay.appendChild(item);
+        });
+    }
+};
 
 /* Clique nas barras dos gráficos */
 function onChartBarClick(evt, elements, chartInstance, chartType) {
@@ -1110,6 +1157,7 @@ function renderCharts(rows) {
     if (charts.valorItem) charts.valorItem.destroy();
     charts.valorItem = new Chart(document.getElementById('valorItemChart').getContext('2d'), {
         type: 'bar',
+        plugins: [selectableYAxisLabelsPlugin],
         data: { 
             labels: topItemsValor.map(x => x[0]), 
             datasets: [{ 
@@ -1129,7 +1177,7 @@ function renderCharts(rows) {
             scales: {
                 x: { grace: '22%' },
                 y: {
-                    ticks: { font: { size: 11, weight: '600' }, color: '#334155' }
+                    ticks: { font: { size: 11, weight: '600' }, color: 'transparent' }
                 }
             },
             plugins: { 
@@ -1218,6 +1266,7 @@ function renderCharts(rows) {
     if (charts.modelo) charts.modelo.destroy();
     charts.modelo = new Chart(document.getElementById('modeloChart').getContext('2d'), {
         type: 'bar',
+        plugins: [selectableYAxisLabelsPlugin],
         data: { 
             labels: topItemsQtd.map(x => x[0]), 
             datasets: [{ 
@@ -1237,7 +1286,7 @@ function renderCharts(rows) {
             scales: {
                 x: { grace: '22%' },
                 y: {
-                    ticks: { font: { size: 11, weight: '600' }, color: '#334155' }
+                    ticks: { font: { size: 11, weight: '600' }, color: 'transparent' }
                 }
             },
             plugins: { 
