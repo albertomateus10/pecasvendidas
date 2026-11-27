@@ -653,6 +653,7 @@ function calcKPIs(rows) {
     const custoReposicaoPecas = rows.reduce((s, r) => s + ((+r.PrecoReposicao || 0) * (+r.Quantidade || +r.QtdPecas || 0)), 0);
     const ticketMedio = qtdTotal ? faturamentoTotal / qtdTotal : 0;
     const custoMedio = qtdTotal ? custoReposicaoPecas / qtdTotal : 0;
+    const margem = faturamentoTotal ? ((faturamentoTotal - custoReposicaoPecas) / faturamentoTotal) * 100 : 0;
     const itensPorVenda = n ? qtdTotal / n : 0;
 
     const itemMap = {};
@@ -666,7 +667,7 @@ function calcKPIs(rows) {
     const giroMedio = giroVals.length ? giroVals.reduce((a, b) => a + b, 0) / giroVals.length : 0;
 
     return {
-        n, qtdItens, faturamentoTotal, custoReposicaoPecas, qtdTotal, ticketMedio, custoMedio, itensPorVenda, itemMaisVendido, giroMedio
+        n, qtdItens, faturamentoTotal, custoReposicaoPecas, qtdTotal, ticketMedio, custoMedio, margem, itensPorVenda, itemMaisVendido, giroMedio
     };
 }
 
@@ -722,17 +723,22 @@ function renderInsights(rows) {
 function renderKpiGroups() {
     const k = calcKPIs(filtered);
 
+    const margemStr = k.margem.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '%';
+
     const gruposHTML = `
 <div class="kpi-group">
 <div class="kpi-grid">
     <div class="kpi"><div class="lab">Quantidade de Itens</div><div class="val">${NUM(k.qtdItens)}</div></div>
     <div class="kpi"><div class="lab">Quantidade de Peças</div><div class="val">${NUM(k.qtdTotal)}</div></div>
     <div class="kpi"><div class="lab">Giro Médio</div><div class="val">${k.giroMedio.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div></div>
-    <div class="kpi"><div class="lab">Item Mais Vendido</div><div class="val" style="font-size: 1.05rem;">${k.itemMaisVendido}</div></div>
+    <div class="kpi"><div class="lab">Item Mais Vendido</div><div class="val val-item" title="${String(k.itemMaisVendido).replace(/"/g, '&quot;')}">${k.itemMaisVendido}</div></div>
+</div>
+<div class="kpi-grid kpi-grid-5">
     <div class="kpi"><div class="lab">Faturamento Total</div><div class="val">${BRL(k.faturamentoTotal)}</div></div>
     <div class="kpi"><div class="lab">Custo de Reposição das Peças</div><div class="val">${BRL(k.custoReposicaoPecas)}</div></div>
     <div class="kpi"><div class="lab">Ticket Médio (Item)</div><div class="val">${BRL(k.ticketMedio)}</div></div>
     <div class="kpi"><div class="lab">Custo Médio da Peça</div><div class="val">${BRL(k.custoMedio)}</div></div>
+    <div class="kpi"><div class="lab">Margem</div><div class="val ${k.margem < 0 ? 'neg' : ''}">${margemStr}</div></div>
 </div>
 </div>
 `;
