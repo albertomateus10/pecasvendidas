@@ -174,9 +174,10 @@ function normalizeColorName(raw) {
 }
 
 function findCol(headers, aliases) {
-    const lc = headers.map(h => String(h || '').toLowerCase().trim());
+    const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+    const lc = headers.map(norm);
     for (const a of aliases) {
-        const idx = lc.indexOf(a.toLowerCase());
+        const idx = lc.indexOf(norm(a));
         if (idx >= 0) return idx;
     }
     return -1;
@@ -387,7 +388,10 @@ function parseRows(headers, data) {
         loja: 0, /* coluna A conforme especificado */
         codItem: findCol(headers, ['Cód. Item', 'Cd. Item', 'Cod Item', 'Item']),
         descricao: findCol(headers, ['Descrição', 'Descricao', 'Descriao', 'DESCRIÇÃO']),
-        quantidade: findCol(headers, ['Quantidade', 'Qtde', 'Qtd', 'QUANTIDADE']),
+        quantidade: (() => {
+            const c = findCol(headers, ['Quantidade', 'Qtde', 'Qtd', 'QUANTIDADE']);
+            return c >= 0 ? c : 7; /* coluna H (índice 7) */
+        })(),
         precoReposicao: (() => {
             const c = findCol(headers, ['Preço de Reposição', 'Preco de Reposicao', 'Preço Reposição', 'Preço Reposiçao', 'Preco Reposicao', 'PREÇO DE REPOSIÇÃO', 'PREÇO REPOSIÇÃO']);
             return c >= 0 ? c : 6; /* coluna G (índice 6) */
@@ -645,16 +649,16 @@ function calcKPIs(rows) {
     );
     const qtdItens = codigosUnicos.size;
     const faturamentoTotal = rows.reduce((s, r) => s + (+r.PrecoFinal || 0), 0);
-    const custoTotal = rows.reduce((s, r) => s + (+r.PrecoReposicao || 0), 0);
-    const qtdTotal = rows.reduce((s, r) => s + (+r.QtdPecas || +r.Quantidade || 0), 0);
+    const qtdTotal = rows.reduce((s, r) => s + (+r.Quantidade || +r.QtdPecas || 0), 0);
+    const custoReposicaoPecas = rows.reduce((s, r) => s + ((+r.PrecoReposicao || 0) * (+r.Quantidade || +r.QtdPecas || 0)), 0);
     const ticketMedio = qtdTotal ? faturamentoTotal / qtdTotal : 0;
-    const custoMedio = qtdTotal ? custoTotal / qtdTotal : 0;
+    const custoMedio = qtdTotal ? custoReposicaoPecas / qtdTotal : 0;
     const itensPorVenda = n ? qtdTotal / n : 0;
 
     const itemMap = {};
     rows.forEach(r => {
         const key = getItemKey(r);
-        itemMap[key] = (itemMap[key] || 0) + (+r.QtdPecas || +r.Quantidade || 0);
+        itemMap[key] = (itemMap[key] || 0) + (+r.Quantidade || +r.QtdPecas || 0);
     });
     const itemMaisVendido = Object.entries(itemMap).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
 
@@ -662,7 +666,7 @@ function calcKPIs(rows) {
     const giroMedio = giroVals.length ? giroVals.reduce((a, b) => a + b, 0) / giroVals.length : 0;
 
     return {
-        n, qtdItens, faturamentoTotal, qtdTotal, ticketMedio, custoMedio, itensPorVenda, itemMaisVendido, giroMedio
+        n, qtdItens, faturamentoTotal, custoReposicaoPecas, qtdTotal, ticketMedio, custoMedio, itensPorVenda, itemMaisVendido, giroMedio
     };
 }
 
@@ -722,12 +726,13 @@ function renderKpiGroups() {
 <div class="kpi-group">
 <div class="kpi-grid">
     <div class="kpi"><div class="lab">Quantidade de Itens</div><div class="val">${NUM(k.qtdItens)}</div></div>
-    <div class="kpi"><div class="lab">Qtd. Peças Vendidas</div><div class="val">${NUM(k.qtdTotal)}</div></div>
+    <div class="kpi"><div class="lab">Quantidade de Peças</div><div class="val">${NUM(k.qtdTotal)}</div></div>
+    <div class="kpi"><div class="lab">Giro Médio</div><div class="val">${k.giroMedio.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div></div>
+    <div class="kpi"><div class="lab">Item Mais Vendido</div><div class="val" style="font-size: 1.05rem;">${k.itemMaisVendido}</div></div>
     <div class="kpi"><div class="lab">Faturamento Total</div><div class="val">${BRL(k.faturamentoTotal)}</div></div>
+    <div class="kpi"><div class="lab">Custo de Reposição das Peças</div><div class="val">${BRL(k.custoReposicaoPecas)}</div></div>
     <div class="kpi"><div class="lab">Ticket Médio (Item)</div><div class="val">${BRL(k.ticketMedio)}</div></div>
     <div class="kpi"><div class="lab">Custo Médio da Peça</div><div class="val">${BRL(k.custoMedio)}</div></div>
-    <div class="kpi"><div class="lab">Giro Médio</div><div class="val">${k.giroMedio.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div></div>
-    <div class="kpi"><div class="lab">Item Mais Vendido</div><div class="val" style="font-size: 1rem;">${k.itemMaisVendido}</div></div>
 </div>
 </div>
 `;

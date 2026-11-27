@@ -361,7 +361,7 @@ body {
 .kpi-group {
     border: 1px solid var(--border);
     border-radius: 18px;
-    padding: 14px 14px 6px 14px;
+    padding: 14px;
     position: relative;
     background: #fff;
     box-shadow: 0 6px 16px rgba(2, 6, 23, .04);
@@ -391,17 +391,17 @@ body {
 
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
-    gap: 12px;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 14px;
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1024px) {
     .kpi-grid {
-        grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+        grid-template-columns: repeat(2, 1fr);
     }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 600px) {
     .kpi-grid {
         grid-template-columns: 1fr;
     }
@@ -411,9 +411,13 @@ body {
     background: #fff;
     border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 14px;
+    padding: 14px 16px;
     position: relative;
-    overflow: hidden
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
 }
 
 .kpi::before {
@@ -435,7 +439,7 @@ body {
 }
 
 .kpi .val {
-    font-size: 1.55rem;
+    font-size: 1.5rem;
     font-weight: 800;
     color: var(--primary)
 }
