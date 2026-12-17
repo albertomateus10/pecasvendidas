@@ -380,26 +380,40 @@ body {
 
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(4, 1fr);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: 10px;
     align-items: stretch;
 }
 
-.kpi-grid-5 {
-    grid-template-columns: repeat(5, 1fr);
+.kpi-grid-6 {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     margin-top: 10px;
 }
 
-@media (max-width: 1150px) {
-    .kpi-grid,
-    .kpi-grid-5 {
-        grid-template-columns: repeat(2, 1fr);
+.kpi-grid-6 .kpi .lab {
+    font-size: .69rem;
+    letter-spacing: .2px;
+}
+
+.kpi-grid-6 .kpi .val {
+    font-size: clamp(1.05rem, 1.25vw, 1.28rem);
+}
+
+@media (max-width: 1200px) {
+    .kpi-grid-6 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 1024px) {
+    .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 600px) {
     .kpi-grid,
-    .kpi-grid-5 {
+    .kpi-grid-6 {
         grid-template-columns: 1fr;
     }
 }

@@ -653,7 +653,8 @@ function calcKPIs(rows) {
     const custoReposicaoPecas = rows.reduce((s, r) => s + ((+r.PrecoReposicao || 0) * (+r.Quantidade || +r.QtdPecas || 0)), 0);
     const ticketMedio = qtdTotal ? faturamentoTotal / qtdTotal : 0;
     const custoMedio = qtdTotal ? custoReposicaoPecas / qtdTotal : 0;
-    const margem = faturamentoTotal ? ((faturamentoTotal - custoReposicaoPecas) / faturamentoTotal) * 100 : 0;
+    const margemValor = faturamentoTotal - custoReposicaoPecas;
+    const margem = faturamentoTotal ? (margemValor / faturamentoTotal) * 100 : 0;
     const itensPorVenda = n ? qtdTotal / n : 0;
 
     const itemMap = {};
@@ -667,7 +668,7 @@ function calcKPIs(rows) {
     const giroMedio = giroVals.length ? giroVals.reduce((a, b) => a + b, 0) / giroVals.length : 0;
 
     return {
-        n, qtdItens, faturamentoTotal, custoReposicaoPecas, qtdTotal, ticketMedio, custoMedio, margem, itensPorVenda, itemMaisVendido, giroMedio
+        n, qtdItens, faturamentoTotal, custoReposicaoPecas, qtdTotal, ticketMedio, custoMedio, margemValor, margem, itensPorVenda, itemMaisVendido, giroMedio
     };
 }
 
@@ -733,12 +734,13 @@ function renderKpiGroups() {
     <div class="kpi"><div class="lab">Giro Médio</div><div class="val">${k.giroMedio.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</div></div>
     <div class="kpi"><div class="lab">Item Mais Vendido</div><div class="val val-item" title="${String(k.itemMaisVendido).replace(/"/g, '&quot;')}">${k.itemMaisVendido}</div></div>
 </div>
-<div class="kpi-grid kpi-grid-5">
+<div class="kpi-grid kpi-grid-6">
     <div class="kpi"><div class="lab">Faturamento Total</div><div class="val">${BRL(k.faturamentoTotal)}</div></div>
     <div class="kpi"><div class="lab">Custo de Reposição das Peças</div><div class="val">${BRL(k.custoReposicaoPecas)}</div></div>
     <div class="kpi"><div class="lab">Ticket Médio (Item)</div><div class="val">${BRL(k.ticketMedio)}</div></div>
     <div class="kpi"><div class="lab">Custo Médio da Peça</div><div class="val">${BRL(k.custoMedio)}</div></div>
-    <div class="kpi"><div class="lab">Margem</div><div class="val ${k.margem < 0 ? 'neg' : ''}">${margemStr}</div></div>
+    <div class="kpi"><div class="lab">Margem (%)</div><div class="val ${k.margem < 0 ? 'neg' : ''}">${margemStr}</div></div>
+    <div class="kpi"><div class="lab">Margem (R$)</div><div class="val ${k.margemValor < 0 ? 'neg' : ''}">${BRL(k.margemValor)}</div></div>
 </div>
 </div>
 `;
